@@ -31,7 +31,13 @@ class CircleViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             val circle = Circle(name = name, description = description, colorIndex = colorIndex)
             val members = contacts.map {
-                CircleMember(circleId = 0, contactId = it.id, contactName = it.name, contactPhone = it.phone)
+                CircleMember(
+                    circleId = 0,
+                    contactId = it.id,
+                    contactName = it.name,
+                    contactPhone = it.phone,
+                    contactPhotoUri = it.photoUri
+                )
             }
             repo.createCircle(circle, members)
         }
@@ -43,7 +49,15 @@ class CircleViewModel(application: Application) : AndroidViewModel(application) 
 
     fun addMember(circleId: Long, contact: ContactModel) {
         viewModelScope.launch {
-            repo.addMember(CircleMember(circleId = circleId, contactId = contact.id, contactName = contact.name, contactPhone = contact.phone))
+            repo.addMember(
+                CircleMember(
+                    circleId = circleId,
+                    contactId = contact.id,
+                    contactName = contact.name,
+                    contactPhone = contact.phone,
+                    contactPhotoUri = contact.photoUri
+                )
+            )
         }
     }
 

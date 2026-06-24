@@ -2,6 +2,7 @@ package com.hussain.circles.ui.screen
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -19,10 +20,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import coil.compose.SubcomposeAsyncImage
+import coil.request.ImageRequest
 import com.hussain.circles.model.ContactModel
 import com.hussain.circles.ui.theme.CircleColors
 import com.hussain.circles.util.loadContacts
@@ -75,7 +80,11 @@ fun CreateCircleScreen(viewModel: CircleViewModel, onBack: () -> Unit) {
             )
         }
     ) { padding ->
-        LazyColumn(modifier = Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
             item {
                 OutlinedTextField(
                     value = name,
@@ -142,24 +151,62 @@ private fun ColorDot(color: Color, selected: Boolean, onClick: () -> Unit) {
     )
 }
 
+// ── Shared contact composables ────────────────────────────────────────────────
+
+@Composable
+fun ContactAvatar(name: String, photoUri: String?, size: Dp = 40.dp) {
+    Box(modifier = Modifier.size(size).clip(CircleShape)) {
+        if (photoUri != null) {
+            SubcomposeAsyncImage(
+                model = ImageRequest.Builder(LocalContext.current)
+                    .data(Uri.parse(photoUri))
+                    .crossfade(true)
+                    .build(),
+                contentDescription = name,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+                error = { ContactInitials(name) },
+                loading = { ContactInitials(name) }
+            )
+        } else {
+            ContactInitials(name)
+        }
+    }
+}
+
+@Composable
+private fun ContactInitials(name: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.primaryContainer),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            name.take(1).uppercase(),
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
 @Composable
 fun ContactChipItem(contact: ContactModel, onRemove: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(contact.name.take(1).uppercase(), color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold)
-        }
+        ContactAvatar(name = contact.name, photoUri = contact.photoUri, size = 36.dp)
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(contact.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            if (contact.phone.isNotEmpty()) Text(contact.phone, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (contact.phone.isNotEmpty()) {
+                Text(contact.phone, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
-        IconButton(onClick = onRemove) { Icon(Icons.Default.Close, "Remove", tint = MaterialTheme.colorScheme.error) }
+        IconButton(onClick = onRemove) {
+            Icon(Icons.Default.Close, "Remove", tint = MaterialTheme.colorScheme.error)
+        }
     }
 }
 
@@ -177,12 +224,23 @@ fun ContactPickerSheet(
 
     ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.fillMaxHeight(0.85f)) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text("Select contacts", style = MaterialTheme.typography.titleLarge)
                 Button(onClick = { onConfirm(current) }) { Text("Done (${current.size})") }
             }
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(value = search, onValueChange = { search = it }, placeholder = { Text("Search contacts") }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), singleLine = true, leadingIcon = { Icon(Icons.Default.Search, null) })
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                placeholder = { Text("Search contacts") },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                singleLine = true,
+                leadingIcon = { Icon(Icons.Default.Search, null) }
+            )
             Spacer(Modifier.height(8.dp))
             LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
                 items(filtered, key = { it.id }) { contact ->
@@ -191,14 +249,16 @@ fun ContactPickerSheet(
                         headlineContent = { Text(contact.name) },
                         supportingContent = if (contact.phone.isNotEmpty()) ({ Text(contact.phone) }) else null,
                         leadingContent = {
-                            Box(modifier = Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-                                Text(contact.name.take(1).uppercase(), color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold)
-                            }
+                            ContactAvatar(name = contact.name, photoUri = contact.photoUri, size = 40.dp)
                         },
                         trailingContent = {
-                            Checkbox(checked = isSelected, onCheckedChange = { current = if (it) current + contact else current - contact })
+                            Checkbox(checked = isSelected, onCheckedChange = {
+                                current = if (it) current + contact else current - contact
+                            })
                         },
-                        modifier = Modifier.clickable { current = if (isSelected) current - contact else current + contact }
+                        modifier = Modifier.clickable {
+                            current = if (isSelected) current - contact else current + contact
+                        }
                     )
                     HorizontalDivider()
                 }

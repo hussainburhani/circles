@@ -2,6 +2,8 @@ package com.hussain.circles.data
 
 import android.content.Context
 import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.hussain.circles.data.dao.CircleDao
 import com.hussain.circles.data.dao.EventDao
 import com.hussain.circles.data.entity.*
@@ -11,9 +13,17 @@ class Converters {
     @TypeConverter fun toInviteType(value: String): InviteType = InviteType.valueOf(value)
 }
 
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL("ALTER TABLE events ADD COLUMN latitude REAL NOT NULL DEFAULT 0")
+        database.execSQL("ALTER TABLE events ADD COLUMN longitude REAL NOT NULL DEFAULT 0")
+        database.execSQL("ALTER TABLE circle_members ADD COLUMN contactPhotoUri TEXT")
+    }
+}
+
 @Database(
     entities = [Circle::class, CircleMember::class, Event::class, EventInvite::class],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -27,6 +37,7 @@ abstract class AppDatabase : RoomDatabase() {
         fun getDatabase(context: Context): AppDatabase =
             INSTANCE ?: synchronized(this) {
                 Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "circles_db")
+                    .addMigrations(MIGRATION_1_2)
                     .build()
                     .also { INSTANCE = it }
             }

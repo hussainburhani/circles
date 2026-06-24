@@ -29,17 +29,26 @@ class EventViewModel(application: Application) : AndroidViewModel(application) {
         description: String,
         location: String,
         dateTime: Long,
+        latitude: Double,
+        longitude: Double,
         contacts: List<ContactModel>,
         circles: List<Pair<Long, String>>
     ) {
         viewModelScope.launch {
-            val event = Event(name = name, description = description, location = location, dateTime = dateTime)
+            val event = Event(
+                name = name,
+                description = description,
+                location = location,
+                latitude = latitude,
+                longitude = longitude,
+                dateTime = dateTime
+            )
             val invites = mutableListOf<EventInvite>()
             contacts.forEach {
                 invites += EventInvite(eventId = 0, type = InviteType.CONTACT, referenceId = it.id, displayName = it.name)
             }
-            circles.forEach { (id, name) ->
-                invites += EventInvite(eventId = 0, type = InviteType.CIRCLE, referenceId = id.toString(), displayName = name)
+            circles.forEach { (id, circleName) ->
+                invites += EventInvite(eventId = 0, type = InviteType.CIRCLE, referenceId = id.toString(), displayName = circleName)
             }
             repo.createEvent(event, invites)
         }

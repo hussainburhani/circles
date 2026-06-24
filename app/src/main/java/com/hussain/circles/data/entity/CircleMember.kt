@@ -21,5 +21,6 @@ data class CircleMember(
     val circleId: Long,
     val contactId: String,
     val contactName: String,
-    val contactPhone: String = ""
+    val contactPhone: String = "",
+    val contactPhotoUri: String? = null
 )

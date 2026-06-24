@@ -15,8 +15,3 @@ captures/
 
 # Kotlin
 *.class
-
-# Gradle wrapper jar (not needed with properties file)
-gradle/wrapper/gradle-wrapper.jar
-gradlew
-gradlew.bat
