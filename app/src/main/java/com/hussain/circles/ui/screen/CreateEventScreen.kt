@@ -10,7 +10,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -35,6 +34,10 @@ import java.util.*
 fun CreateEventScreen(
     eventViewModel: EventViewModel,
     circleViewModel: CircleViewModel,
+    pickedLocationName: String = "",
+    pickedLocationLat: Double = 0.0,
+    pickedLocationLng: Double = 0.0,
+    onPickLocation: () -> Unit = {},
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -43,6 +46,8 @@ fun CreateEventScreen(
     var name by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var location by remember { mutableStateOf("") }
+    var locationLat by remember { mutableDoubleStateOf(0.0) }
+    var locationLng by remember { mutableDoubleStateOf(0.0) }
     var dateTime by remember { mutableLongStateOf(System.currentTimeMillis() + 3600_000) }
     var selectedContacts by remember { mutableStateOf<Set<ContactModel>>(emptySet()) }
     var selectedCircles by remember { mutableStateOf<Set<Circle>>(emptySet()) }
@@ -50,6 +55,15 @@ fun CreateEventScreen(
     var showContactSheet by remember { mutableStateOf(false) }
     var showCircleSheet by remember { mutableStateOf(false) }
     var nameError by remember { mutableStateOf(false) }
+
+    // Sync location picked from the map screen
+    LaunchedEffect(pickedLocationName) {
+        if (pickedLocationName.isNotEmpty()) {
+            location = pickedLocationName
+            locationLat = pickedLocationLat
+            locationLng = pickedLocationLng
+        }
+    }
 
     val circles by circleViewModel.circles.collectAsState()
 
@@ -90,6 +104,7 @@ fun CreateEventScreen(
                         if (name.isBlank()) { nameError = true; return@TextButton }
                         eventViewModel.createEvent(
                             name.trim(), description.trim(), location.trim(), dateTime,
+                            locationLat, locationLng,
                             selectedContacts.toList(),
                             selectedCircles.map { it.id to it.name }
                         )
@@ -99,15 +114,61 @@ fun CreateEventScreen(
             )
         }
     ) { padding ->
-        LazyColumn(modifier = Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             item {
-                OutlinedTextField(value = name, onValueChange = { name = it; nameError = false }, label = { Text("Event name") }, isError = nameError, supportingText = if (nameError) ({ Text("Name is required") }) else null, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it; nameError = false },
+                    label = { Text("Event name") },
+                    isError = nameError,
+                    supportingText = if (nameError) ({ Text("Name is required") }) else null,
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
             }
             item {
-                OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Description (optional)") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it },
+                    label = { Text("Description (optional)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2
+                )
             }
             item {
-                OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text("Location (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, leadingIcon = { Icon(Icons.Default.LocationOn, null) })
+                // Location row: text field + "Pick on map" button
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    OutlinedTextField(
+                        value = location,
+                        onValueChange = { location = it; if (it.isEmpty()) { locationLat = 0.0; locationLng = 0.0 } },
+                        label = { Text("Location (optional)") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        leadingIcon = { Icon(Icons.Default.LocationOn, null) }
+                    )
+                    OutlinedIconButton(
+                        onClick = onPickLocation,
+                        modifier = Modifier.padding(top = 4.dp)
+                    ) {
+                        Icon(Icons.Default.Map, "Pick on map")
+                    }
+                }
+                if (locationLat != 0.0 || locationLng != 0.0) {
+                    Text(
+                        "📍 Pinned: %.4f, %.4f".format(locationLat, locationLng),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = 4.dp, top = 2.dp)
+                    )
+                }
             }
             item {
                 OutlinedCard(modifier = Modifier.fillMaxWidth().clickable { pickDateTime() }) {
@@ -149,7 +210,11 @@ fun CreateEventScreen(
                 items(selectedCircles.toList()) { circle ->
                     ListItem(
                         headlineContent = { Text(circle.name, fontWeight = FontWeight.Medium) },
-                        trailingContent = { IconButton(onClick = { selectedCircles = selectedCircles - circle }) { Icon(Icons.Default.Close, "Remove") } }
+                        trailingContent = {
+                            IconButton(onClick = { selectedCircles = selectedCircles - circle }) {
+                                Icon(Icons.Default.Close, "Remove")
+                            }
+                        }
                     )
                 }
             }
@@ -157,10 +222,20 @@ fun CreateEventScreen(
     }
 
     if (showContactSheet) {
-        ContactPickerSheet(contacts = contacts, selected = selectedContacts, onDismiss = { showContactSheet = false }, onConfirm = { selectedContacts = it; showContactSheet = false })
+        ContactPickerSheet(
+            contacts = contacts,
+            selected = selectedContacts,
+            onDismiss = { showContactSheet = false },
+            onConfirm = { selectedContacts = it; showContactSheet = false }
+        )
     }
     if (showCircleSheet) {
-        CirclePickerSheet(circles = circles, selected = selectedCircles, onDismiss = { showCircleSheet = false }, onConfirm = { selectedCircles = it; showCircleSheet = false })
+        CirclePickerSheet(
+            circles = circles,
+            selected = selectedCircles,
+            onDismiss = { showCircleSheet = false },
+            onConfirm = { selectedCircles = it; showCircleSheet = false }
+        )
     }
 }
 
@@ -181,14 +256,23 @@ fun CirclePickerSheet(
             }
             Spacer(Modifier.height(12.dp))
             if (circles.isEmpty()) {
-                Text("No circles yet. Create a circle first.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 16.dp))
+                Text(
+                    "No circles yet. Create a circle first.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 16.dp)
+                )
             } else {
                 circles.forEach { circle ->
                     val isSelected = circle in current
                     ListItem(
                         headlineContent = { Text(circle.name) },
                         leadingContent = { Icon(Icons.Default.Groups, null, tint = MaterialTheme.colorScheme.primary) },
-                        trailingContent = { Checkbox(checked = isSelected, onCheckedChange = { current = if (it) current + circle else current - circle }) },
+                        trailingContent = {
+                            Checkbox(checked = isSelected, onCheckedChange = {
+                                current = if (it) current + circle else current - circle
+                            })
+                        },
                         modifier = Modifier.clickable { current = if (isSelected) current - circle else current + circle }
                     )
                     HorizontalDivider()

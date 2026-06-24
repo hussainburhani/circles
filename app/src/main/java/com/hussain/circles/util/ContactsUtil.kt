@@ -14,7 +14,8 @@ suspend fun loadContacts(context: Context): List<ContactModel> = withContext(Dis
         arrayOf(
             ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
             ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-            ContactsContract.CommonDataKinds.Phone.NUMBER
+            ContactsContract.CommonDataKinds.Phone.NUMBER,
+            ContactsContract.CommonDataKinds.Phone.PHOTO_THUMBNAIL_URI
         ),
         null, null,
         ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC"
@@ -22,13 +23,15 @@ suspend fun loadContacts(context: Context): List<ContactModel> = withContext(Dis
         val idCol = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.CONTACT_ID)
         val nameCol = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
         val phoneCol = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.NUMBER)
+        val photoCol = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.PHOTO_THUMBNAIL_URI)
         while (cursor.moveToNext()) {
             val id = cursor.getString(idCol) ?: continue
             if (seen.add(id)) {
                 contacts += ContactModel(
                     id = id,
                     name = cursor.getString(nameCol) ?: "",
-                    phone = cursor.getString(phoneCol) ?: ""
+                    phone = cursor.getString(phoneCol) ?: "",
+                    photoUri = cursor.getString(photoCol)
                 )
             }
         }

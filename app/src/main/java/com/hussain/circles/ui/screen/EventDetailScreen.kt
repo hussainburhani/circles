@@ -1,10 +1,13 @@
 package com.hussain.circles.ui.screen
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -12,8 +15,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
+import com.google.maps.android.compose.*
 import com.hussain.circles.data.entity.EventInvite
 import com.hussain.circles.data.entity.InviteType
 import com.hussain.circles.viewmodel.EventViewModel
@@ -23,6 +30,7 @@ import java.util.*
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EventDetailScreen(eventId: Long, viewModel: EventViewModel, onBack: () -> Unit) {
+    val context = LocalContext.current
     val event by viewModel.getEventById(eventId).collectAsState(initial = null)
     val invites by viewModel.getInvitesForEvent(eventId).collectAsState(initial = emptyList())
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -35,6 +43,9 @@ fun EventDetailScreen(eventId: Long, viewModel: EventViewModel, onBack: () -> Un
 
     val contactInvites = invites.filter { it.type == InviteType.CONTACT }
     val circleInvites = invites.filter { it.type == InviteType.CIRCLE }
+
+    val hasCoords = (event?.latitude ?: 0.0) != 0.0 || (event?.longitude ?: 0.0) != 0.0
+    val hasLocation = event?.location?.isNotEmpty() == true
 
     Scaffold(
         topBar = {
@@ -49,15 +60,72 @@ fun EventDetailScreen(eventId: Long, viewModel: EventViewModel, onBack: () -> Un
             )
         }
     ) { padding ->
-        LazyColumn(modifier = Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             item {
                 InfoRow(icon = { Icon(Icons.Default.CalendarMonth, null, tint = MaterialTheme.colorScheme.primary) }, text = dateLabel)
             }
-            if (event?.location?.isNotEmpty() == true) {
+
+            // Location section
+            if (hasLocation) {
                 item {
                     InfoRow(icon = { Icon(Icons.Default.LocationOn, null, tint = MaterialTheme.colorScheme.primary) }, text = event!!.location)
                 }
             }
+
+            // Embedded map thumbnail when coordinates are available
+            if (hasCoords) {
+                item {
+                    val lat = event!!.latitude
+                    val lng = event!!.longitude
+                    val markerPos = LatLng(lat, lng)
+                    GoogleMap(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(180.dp)
+                            .clip(RoundedCornerShape(12.dp)),
+                        cameraPositionState = rememberCameraPositionState {
+                            position = CameraPosition.fromLatLngZoom(markerPos, 14f)
+                        },
+                        uiSettings = MapUiSettings(
+                            zoomControlsEnabled = false,
+                            scrollGesturesEnabled = false,
+                            zoomGesturesEnabled = false,
+                            tiltGesturesEnabled = false,
+                            rotationGesturesEnabled = false,
+                            mapToolbarEnabled = false,
+                            myLocationButtonEnabled = false
+                        )
+                    ) {
+                        Marker(state = rememberMarkerState(position = markerPos))
+                    }
+                }
+            }
+
+            // Open in Google Maps button
+            if (hasLocation || hasCoords) {
+                item {
+                    OutlinedButton(
+                        onClick = {
+                            val uri = if (hasCoords) {
+                                Uri.parse("geo:${event!!.latitude},${event!!.longitude}?q=${Uri.encode(event!!.location.ifEmpty { "${event!!.latitude},${event!!.longitude}" })}")
+                            } else {
+                                Uri.parse("geo:0,0?q=${Uri.encode(event!!.location)}")
+                            }
+                            context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.Map, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Open in Google Maps")
+                    }
+                }
+            }
+
             if (event?.description?.isNotEmpty() == true) {
                 item {
                     Card(modifier = Modifier.fillMaxWidth()) {
@@ -65,15 +133,21 @@ fun EventDetailScreen(eventId: Long, viewModel: EventViewModel, onBack: () -> Un
                     }
                 }
             }
+
             item {
                 HorizontalDivider()
                 Spacer(Modifier.height(4.dp))
-                val total = invites.size
-                Text("Invited ($total)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("Invited (${invites.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             }
+
             if (invites.isEmpty()) {
                 item {
-                    Text("No one invited yet.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 8.dp))
+                    Text(
+                        "No one invited yet.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    )
                 }
             }
             if (circleInvites.isNotEmpty()) {
@@ -126,8 +200,16 @@ private fun InviteRow(invite: EventInvite) {
             if (invite.type == InviteType.CIRCLE) {
                 Icon(Icons.Default.Groups, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(40.dp))
             } else {
-                Box(modifier = Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-                    Text(invite.displayName.take(1).uppercase(), color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold)
+                Box(
+                    modifier = Modifier.size(40.dp).clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        invite.displayName.take(1).uppercase(),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }

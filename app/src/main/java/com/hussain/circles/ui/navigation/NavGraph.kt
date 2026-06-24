@@ -3,7 +3,7 @@ package com.hussain.circles.ui.navigation
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Groups
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.*
@@ -24,6 +24,7 @@ sealed class Screen(val route: String) {
     object EventDetail : Screen("events/{eventId}") {
         fun createRoute(id: Long) = "events/$id"
     }
+    object LocationPicker : Screen("location_picker")
 }
 
 data class BottomNavItem(val label: String, val icon: ImageVector, val route: String)
@@ -58,9 +59,8 @@ fun NavGraph(
             Screen.CircleDetail.route,
             arguments = listOf(navArgument("circleId") { type = NavType.LongType })
         ) { entry ->
-            val circleId = entry.arguments!!.getLong("circleId")
             CircleDetailScreen(
-                circleId = circleId,
+                circleId = entry.arguments!!.getLong("circleId"),
                 viewModel = circleViewModel,
                 onBack = { navController.popBackStack() }
             )
@@ -72,10 +72,21 @@ fun NavGraph(
                 onEventClick = { navController.navigate(Screen.EventDetail.createRoute(it)) }
             )
         }
-        composable(Screen.CreateEvent.route) {
+        composable(Screen.CreateEvent.route) { entry ->
+            val pickedName by entry.savedStateHandle
+                .getStateFlow("loc_name", "").collectAsState()
+            val pickedLat by entry.savedStateHandle
+                .getStateFlow("loc_lat", 0.0).collectAsState()
+            val pickedLng by entry.savedStateHandle
+                .getStateFlow("loc_lng", 0.0).collectAsState()
+
             CreateEventScreen(
                 eventViewModel = eventViewModel,
                 circleViewModel = circleViewModel,
+                pickedLocationName = pickedName,
+                pickedLocationLat = pickedLat,
+                pickedLocationLng = pickedLng,
+                onPickLocation = { navController.navigate(Screen.LocationPicker.route) },
                 onBack = { navController.popBackStack() }
             )
         }
@@ -83,10 +94,22 @@ fun NavGraph(
             Screen.EventDetail.route,
             arguments = listOf(navArgument("eventId") { type = NavType.LongType })
         ) { entry ->
-            val eventId = entry.arguments!!.getLong("eventId")
             EventDetailScreen(
-                eventId = eventId,
+                eventId = entry.arguments!!.getLong("eventId"),
                 viewModel = eventViewModel,
+                onBack = { navController.popBackStack() }
+            )
+        }
+        composable(Screen.LocationPicker.route) {
+            LocationPickerScreen(
+                onLocationSelected = { name, lat, lng ->
+                    navController.previousBackStackEntry?.savedStateHandle?.apply {
+                        set("loc_name", name)
+                        set("loc_lat", lat)
+                        set("loc_lng", lng)
+                    }
+                    navController.popBackStack()
+                },
                 onBack = { navController.popBackStack() }
             )
         }

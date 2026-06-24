@@ -1,7 +1,9 @@
 package com.hussain.circles.ui.screen
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -91,7 +93,11 @@ fun CircleDetailScreen(circleId: Long, viewModel: CircleViewModel, onBack: () ->
                     Spacer(Modifier.width(16.dp))
                     Column {
                         Text(circle?.name ?: "", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                        Text("${members.size} ${if (members.size == 1) "member" else "members"}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            "${members.size} ${if (members.size == 1) "member" else "members"}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
                 if (circle?.description?.isNotEmpty() == true) {
@@ -104,11 +110,29 @@ fun CircleDetailScreen(circleId: Long, viewModel: CircleViewModel, onBack: () ->
             }
             if (members.isEmpty()) {
                 item {
-                    Text("No members yet. Tap + to add contacts.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 16.dp))
+                    Text(
+                        "No members yet. Tap + to add contacts.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 16.dp)
+                    )
                 }
             } else {
                 items(members, key = { it.contactId }) { member ->
-                    MemberRow(member = member, onRemove = { viewModel.removeMember(member) })
+                    MemberRow(
+                        member = member,
+                        onCall = {
+                            if (member.contactPhone.isNotEmpty()) {
+                                context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${member.contactPhone}")))
+                            }
+                        },
+                        onSms = {
+                            if (member.contactPhone.isNotEmpty()) {
+                                context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("sms:${member.contactPhone}")))
+                            }
+                        },
+                        onRemove = { viewModel.removeMember(member) }
+                    )
                     HorizontalDivider()
                 }
             }
@@ -121,9 +145,10 @@ fun CircleDetailScreen(circleId: Long, viewModel: CircleViewModel, onBack: () ->
             title = { Text("Delete circle") },
             text = { Text("Delete \"${circle?.name}\"? This cannot be undone.") },
             confirmButton = {
-                TextButton(onClick = { circle?.let { viewModel.deleteCircle(it) }; showDeleteDialog = false; onBack() }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                    Text("Delete")
-                }
+                TextButton(
+                    onClick = { circle?.let { viewModel.deleteCircle(it) }; showDeleteDialog = false; onBack() },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) { Text("Delete") }
             },
             dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") } }
         )
@@ -144,17 +169,27 @@ fun CircleDetailScreen(circleId: Long, viewModel: CircleViewModel, onBack: () ->
 }
 
 @Composable
-private fun MemberRow(member: CircleMember, onRemove: () -> Unit) {
+private fun MemberRow(member: CircleMember, onCall: () -> Unit, onSms: () -> Unit, onRemove: () -> Unit) {
     ListItem(
         headlineContent = { Text(member.contactName, fontWeight = FontWeight.Medium) },
         supportingContent = if (member.contactPhone.isNotEmpty()) ({ Text(member.contactPhone) }) else null,
         leadingContent = {
-            Box(modifier = Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-                Text(member.contactName.take(1).uppercase(), color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold)
-            }
+            ContactAvatar(name = member.contactName, photoUri = member.contactPhotoUri, size = 40.dp)
         },
         trailingContent = {
-            IconButton(onClick = onRemove) { Icon(Icons.Default.PersonRemove, "Remove", tint = MaterialTheme.colorScheme.error) }
+            Row {
+                if (member.contactPhone.isNotEmpty()) {
+                    IconButton(onClick = onCall) {
+                        Icon(Icons.Default.Phone, "Call", tint = MaterialTheme.colorScheme.primary)
+                    }
+                    IconButton(onClick = onSms) {
+                        Icon(Icons.Default.Message, "Text", tint = MaterialTheme.colorScheme.secondary)
+                    }
+                }
+                IconButton(onClick = onRemove) {
+                    Icon(Icons.Default.PersonRemove, "Remove", tint = MaterialTheme.colorScheme.error)
+                }
+            }
         }
     )
 }
