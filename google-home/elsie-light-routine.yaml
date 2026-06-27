@@ -1,0 +1,64 @@
+# Elsie "OK-to-Wake" light routine
+# -------------------------------------------------------------------
+# Paste this into the Google Home app:
+#   Automations  ->  +  ->  "Create your own" / Script editor  ->  paste  ->  Save
+#
+# Behaviour:
+#   06:00 AM  ->  "Elsie light" turns ON and GREEN  (Elsie may leave her room)
+#   06:30 AM  ->  color is reset to the standard CANDLELIGHT color, then the
+#                 light is turned OFF (so the next time it's switched on it is
+#                 the warm candlelight color again)
+#   Rest of day/night ->  stays OFF (candlelight is only the stored default color)
+#
+# Device referenced below as:  Elsie light - Elsie   (device name - room name).
+# If you renamed the device or room, update both references to match exactly.
+# -------------------------------------------------------------------
+
+metadata:
+  name: Elsie - OK to wake light
+  description: >-
+    Turns Elsie's light green at 6:00 AM so she knows she can leave her room,
+    then at 6:30 AM resets it to the standard candlelight color and switches it
+    off. The light stays off the rest of the time.
+
+automations:
+  # --- 6:00 AM : GREEN = you may leave your room ---------------------
+  - name: Elsie light - green at 6am
+    starters:
+      - type: time.schedule
+        at: 6:00 AM
+    actions:
+      - type: device.command.OnOff
+        on: true
+        devices: Elsie light - Elsie
+      - type: device.command.BrightnessAbsolute
+        brightness: 100
+        devices: Elsie light - Elsie
+      - type: device.command.ColorAbsolute
+        color:
+          # Pure green (0x00FF00 = 65280)
+          spectrumRGB: 65280
+        devices: Elsie light - Elsie
+
+  # --- 6:30 AM : reset to candlelight color, then turn OFF ----------
+  - name: Elsie light - off and reset to candlelight at 630am
+    starters:
+      - type: time.schedule
+        at: 6:30 AM
+    actions:
+      # Set the warm "candlelight" color first (while still on) so that this
+      # becomes the stored/default color the bulb shows next time it turns on.
+      - type: device.command.ColorAbsolute
+        color:
+          # Candlelight ~2000K (warm). Lower = warmer; raise toward 2200K if
+          # your bulb's minimum is higher or you want it slightly less orange.
+          temperature: 2000
+        devices: Elsie light - Elsie
+      - type: device.command.BrightnessAbsolute
+        # Cozy low brightness stored for the candlelight default.
+        brightness: 40
+        devices: Elsie light - Elsie
+      # Now switch it off. It stays off until the 6:00 AM green automation.
+      - type: device.command.OnOff
+        on: false
+        devices: Elsie light - Elsie
